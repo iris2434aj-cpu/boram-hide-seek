@@ -444,6 +444,9 @@ $('hintBtn').onclick=()=>$('hintBox').classList.toggle('on');
 
 /* PLAY */
 function pts(bonus){ return bonus?[3,2]:[2,1]; }
+function roundNo(){ return S.log.filter(l=>l.b===cur.book&&l.i===cur.mi).length+1; }
+let needCover=false;
+function showRound(){ if(cur.practice) return; const m=S.missions[cur.book][cur.mi]; $('plBook').textContent=(cur.book+1)+'. '+BOOKS[cur.book].t+' · '+(m.bonus?'보너스 미션':'미션 '+(cur.mi+1))+' · '+roundNo()+'번째 판'; $('commitBtn').textContent=roundNo()+'번째 판 점수 넣기 ✔'; $('bCommit').textContent='점수 넣기 ✔'; }
 function markCommitted(on){ const c=$('commitBtn'), bc=$('bCommit'); c.textContent=on?'✔ 점수 넣음':'점수 넣기 ✔'; bc.textContent=on?'✔ 넣음':'점수 넣기 ✔'; c.classList.toggle('done',on); bc.classList.toggle('done',on); }
 function startMission(i){
   cur.practice=false; cur.mi=i; cur.order=((S.pending||{})[cur.book+'-'+i]||[]).slice();
@@ -453,7 +456,7 @@ function startMission(i){
   $('plPts').textContent=`1등 ${p[0]}점 · 정답 ${p[1]}점`; $('plPts').style.display='';
   $('commitBtn').style.display=''; $('plHelp').style.display='';
   if(med()) showSrc(med().kind); else if(cur.src==='cam'&&camStream) showSrc('cam'); else showSrc('cover');
-  resetTimer(); renderBar(); go('play'); cover(true); markCommitted(!!S.done[cur.book+'-'+i]);
+  resetTimer(); renderBar(); go('play'); cover(true); needCover=false; markCommitted(false); showRound();
 }
 function startPractice(){
   cur.practice=true; cur.order=[];
@@ -496,10 +499,11 @@ $('commitBtn').onclick=()=>{
     save(); stopTimer(); stopAuto();
     const got=gained.map((g,t)=>g?`${S.teams[t]} +${g}`:'').filter(Boolean);
     toast(got.length?'점수를 넣었어요: '+got.join(' · '):'0점으로 기록했어요',2600);
-    markCommitted(true); renderBar(); // 점수를 넣어도 이 화면에 그대로 머물러요
+    // 같은 미션으로 다음 판을 할 수 있게 팀 선택만 비워요. 화면은 그대로 머물러요.
+    cur.order=[]; renderBar(); needCover=true;
+    markCommitted(true); setTimeout(()=>{ markCommitted(false); showRound(); },1500);
   };
   if(!cur.order.length) ask('맞힌 팀이 없나요? 이대로 0점으로 넣을까요?',doCommit);
-  else if(S.done[key]) ask('이 미션은 이미 점수를 넣었어요. 한 번 더 넣을까요?',doCommit);
   else doCommit();
 };
 $('cancelPlay').onclick=()=>{ if(cur.practice) go('home'); else { renderBook(); go('book'); } };
@@ -529,7 +533,7 @@ function setMedia(kind,name,list){ setTimeout(()=>{ if(covered) cover(true); },0
   const old=MEDIA[cur.book]; if(old) old.list.forEach(u=>{ if(u) try{URL.revokeObjectURL(u)}catch(_){} });
   MEDIA[cur.book]={kind,name,list,pi:0}; showSrc(kind);
 }
-function step(d){ const m=med(); if(!m||!m.list.length||(cur.src!=='ppt'&&cur.src!=='file')) return; m.pi=Math.min(m.list.length-1,Math.max(0,m.pi+d)); showSrc(cur.src); if(covered) cover(true); }
+function step(d){ const m=med(); if(!m||!m.list.length||(cur.src!=='ppt'&&cur.src!=='file')) return; m.pi=Math.min(m.list.length-1,Math.max(0,m.pi+d)); showSrc(cur.src); if(needCover&&!tId&&!cdId){ needCover=false; cover(true); toast('다음 판 준비! 책을 가렸어요',1600); } else if(covered) cover(true); }
 $('srcCover').onclick=()=>showSrc(cur.practice?'practice':'cover');
 
 async function openCam(id){
@@ -656,7 +660,7 @@ let ac=null;
 function beep(f,d){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(),g=ac.createGain(); o.frequency.value=f; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.25,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d); o.start(); o.stop(ac.currentTime+d);}catch(e){} }
 function flash(txt,ms){ $('ov').textContent=txt; $('ov').classList.add('on'); if(ms) setTimeout(()=>$('ov').classList.remove('on'),ms); }
 $('startBtn').onclick=()=>{
-  resetTimer(); cover(true); clearCaps(); let n=3; flash(n); beep(660,.15);
+  needCover=false; resetTimer(); cover(true); clearCaps(); let n=3; flash(n); beep(660,.15);
   cdId=setInterval(()=>{ n--; if(n>0){ flash(n); beep(660,.15);} else { clearInterval(cdId); cdId=null; flash('찾아라!',900); beep(990,.35); cover(false); roundStart=performance.now(); startAuto(); run(); } },1000);
 };
 function run(){
