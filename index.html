@@ -28,6 +28,10 @@ h2{font-family:'Jua',sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,56px)
 .btn.y{background:#F6C343;color:var(--ink)}
 .btn.ghost{background:transparent;border:3px solid var(--ink);color:var(--ink)}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.tmode{margin:14px 0 0}.tmode button{padding:10px 20px;border-radius:999px;border:3px solid var(--line);background:var(--paper);color:var(--ink);font-weight:700;font-size:clamp(16px,1.3vw,20px)}.tmode button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nt-msg{display:none;margin:18px 0 26px;padding:18px 22px;border-radius:20px;background:var(--paper);border:3px dashed var(--line);font-size:clamp(17px,1.4vw,22px)}
+body.noteam .nt-msg{display:block}
+body.noteam #teamEdit,body.noteam .bar,body.noteam #commitBtn,body.noteam #bCommit,body.noteam #plHelp,body.noteam .nav [data-go=board]{display:none!important}
 
 /* teams */
 .teams{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 26px}
@@ -202,6 +206,8 @@ body.big.clean #bigCtl:hover{opacity:1}
 <section class="view" id="home">
   <h2>숨은 친구 찾기 대작전!</h2>
   <p class="sub">팀마다 다른 색 포인터로 동시에 콕! 선생님이 하이라이트·확대 포인터로 정답을 함께 확인해요.<br>팀 이름을 눌러 바꿀 수 있어요. 포인터 색은 스마트 포인터 프로그램 설정과 같게 맞춰 주세요.</p>
+  <div class="row tmode" id="tMode"><button data-n="4">4팀으로 점수 매기기</button><button data-n="0">모둠 0 (점수판 없음)</button></div>
+  <div class="nt-msg">모둠 0: 화면에 팀 점수판을 띄우지 않아요. 점수는 선생님이 개인별로 따로 주세요.</div>
   <div class="teams" id="teamEdit"></div>
   <div class="row">
     <button class="btn y" data-go="practice">연습 한 판 (점수 없음)</button>
@@ -377,14 +383,17 @@ function ask(text,yes){
 }
 
 /* HOME */
+function applyMode(){ document.body.classList.toggle('noteam',!!S.noTeams); document.querySelectorAll('#tMode button').forEach(b=>b.classList.toggle('on',(b.dataset.n==='0')===!!S.noTeams)); }
+document.querySelectorAll('#tMode button').forEach(b=>b.onclick=()=>{ S.noTeams=b.dataset.n==='0'; save(); applyMode(); });
 function renderHome(){
+  applyMode();
   $('teamEdit').innerHTML=TEAM_DEF.map((t,i)=>`<div class="team" style="border-top-color:${t.c}">
     <span class="dot" style="background:${t.c}"></span><span class="cl">포인터 색: ${t.cn}</span>
     <input value="${esc(S.teams[i])}" data-ti="${i}" aria-label="${i+1}팀 이름"></div>`).join('');
   $('teamEdit').querySelectorAll('input').forEach(inp=>inp.oninput=()=>{S.teams[+inp.dataset.ti]=inp.value||TEAM_DEF[inp.dataset.ti].n; save();});
 }
 $('resetBtn').onclick=()=>ask('점수와 진행 기록을 모두 지우고 새 게임을 시작할까요? (팀 이름과 고친 미션은 그대로 둬요)',()=>{
-  const keep={teams:S.teams,missions:S.missions}; S=freshState(); S.teams=keep.teams; S.missions=keep.missions; save(); renderHome();
+  const keep={teams:S.teams,missions:S.missions,noTeams:S.noTeams}; S=freshState(); S.teams=keep.teams; S.missions=keep.missions; S.noTeams=keep.noTeams; save(); renderHome();
 });
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
@@ -468,7 +477,7 @@ function startPractice(){
 }
 const lastTap={};
 function toggleTeam(i){
-  if(cur.practice) return;
+  if(cur.practice||S.noTeams) return;
   const now=Date.now(); if(lastTap[i]&&now-lastTap[i]<700) return; lastTap[i]=now; // 두 번 눌려 취소되는 것 막기
   const k=cur.order.indexOf(i);
   if(k>=0) cur.order.splice(k,1); else cur.order.push(i);
